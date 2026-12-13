@@ -49,34 +49,30 @@ public class ParallelQuickSort {
 
             int pivot = SequentialQuickSort.pivot(array, left, right);
 
-            int less = partition(array, buffer, left, right, pivot, true);
+            Partition.Counts counts = partition(array, buffer, left, right, pivot);
 
-            if (less > 0) {
-                invokeAll(subtask(left, left + less - 1), subtask(left + less, right));
-                return;
-            }
-
-            // если pivot оказался минимальным на текущем отрезке, то сортируем всю
-            // часть строго большую его
-            int equal = partition(array, buffer, left, right, pivot, false);
-
-            subtask(left + equal, right).compute();
+            // равные уже на базе, разбираем только левую и правую части
+            invokeAll(subtask(left, left + counts.less() - 1), subtask(left + counts.less() + counts.equal(), right));
         }
     }
 
-    private static int partition(int[] array, int[] buffer, int left, int right, int pivot, boolean strict) {
+    private static Partition.Counts partition(int[] array, int[] buffer, int left, int right, int pivot) {
         int blocks = Partition.blocks(left, right);
-        int[] offsets = new int[blocks + 1];
+        int[] lessOffsets = new int[blocks + 1];
+        int[] equalOffsets = new int[blocks + 1];
 
         parallelFor(blocks, block -> {
-            offsets[block + 1] = Partition.splitBlock(array, buffer, left, right, block, pivot, strict);
+            Partition.splitBlock(array, buffer, left, right, block, pivot, lessOffsets, equalOffsets);
         });
 
-        Partition.scan(offsets);
+        Partition.scan(lessOffsets);
+        Partition.scan(equalOffsets);
 
-        parallelFor(blocks, block -> Partition.copyBlock(array, buffer, left, right, block, offsets));
+        parallelFor(blocks, block -> {
+            Partition.copyBlock(array, buffer, left, right, block, pivot, lessOffsets, equalOffsets);
+        });
 
-        return offsets[blocks];
+        return new Partition.Counts(lessOffsets[blocks], equalOffsets[blocks]);
     }
 
     private static void parallelFor(int count, IntConsumer body) {

@@ -1,7 +1,9 @@
 package quicksort;
 
+import java.util.Random;
+
 public class SequentialQuickSort {
-    private static final int BUBBLE_SORT_THRESHOLD = 24;
+    static final int BUBBLE_SORT_THRESHOLD = 24;
 
     public static void sort(int[] array) {
         if (array.length > 1) {
@@ -17,28 +19,22 @@ public class SequentialQuickSort {
 
         int pivot = pivot(array, left, right);
 
-        int less = Partition.sequential(array, buffer, left, right, pivot, true);
+        Partition.Counts counts = Partition.sequential(array, buffer, left, right, pivot);
 
-        if (less > 0) {
-            sort(array, buffer, left, left + less - 1);
-            sort(array, buffer, left + less, right);
-            return;
-        }
-
-        // если pivot оказался минимальным на отрезке, то сортируем всю часть строго большую его
-        int equal = Partition.sequential(array, buffer, left, right, pivot, false);
-
-        sort(array, buffer, left + equal, right);
+        sort(array, buffer, left, left + counts.less() - 1);
+        sort(array, buffer, left + counts.less() + counts.equal(), right);
     }
 
-    /**
-        Берет медиану из трех -- середины, четверти и 3/4 на отрезке
-    **/
     static int pivot(int[] array, int left, int right) {
-        int quarter = (right - left) / 4;
-        int mid = left + (right - left) / 2;
+        Random random = new Random(System.nanoTime());
 
-        return median(array[left + quarter], array[mid], array[right - quarter]);
+        int length = right - left + 1;
+
+        int a = array[left + random.nextInt(length)];
+        int b = array[left + random.nextInt(length)];
+        int c = array[left + random.nextInt(length)];
+
+        return median(a, b, c);
     }
 
     private static int median(int a, int b, int c) {

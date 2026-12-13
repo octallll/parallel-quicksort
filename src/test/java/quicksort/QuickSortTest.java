@@ -65,6 +65,17 @@ public class QuickSortTest {
     }
 
     @Test
+    @DisplayName("Copies of one value with a few other values are sorted correct")
+    void testFewValuesAmongCopies() {
+        int n = LARGE_SIZE;
+
+        assertSortsCorrect(generate(n, i -> i < 100 ? i : 100), "copies of a non-minimal value with smaller ones first");
+
+        assertSortsCorrect(pairsAmongCopies(n, false), "pairs of larger values among copies of the minimum");
+        assertSortsCorrect(pairsAmongCopies(n, true), "pairs of smaller values among copies of the maximum");
+    }
+
+    @Test
     @DisplayName("Extreme values are sorted correct")
     void testExtremeValues() {
         int[] values = {Integer.MIN_VALUE, Integer.MIN_VALUE + 1, -1, 0, 1, Integer.MAX_VALUE - 1, Integer.MAX_VALUE};
@@ -72,26 +83,17 @@ public class QuickSortTest {
         assertSortsCorrect(generate(LARGE_SIZE, i -> values[random.nextInt(values.length)]), "extreme values");
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    @DisplayName("Partition splits array correct")
-    void testPartition(boolean strict) {
+    @Test
+    @DisplayName("Partition splits a range into elements less than, equal to and greater than pivot")
+    void testPartition() {
         for (int test = 0; test < 1000; test++) {
-            int n = 1 + random.nextInt(200);
-            int[] array = randomArray(n, 1 + random.nextInt(n));
-            int[] before = array.clone();
-            int pivot = array[random.nextInt(n)];
+            checkPartition(1 + random.nextInt(200));
+        }
 
-            int less = Partition.sequential(array, new int[n], 0, n - 1, pivot, strict);
-
-            for (int i = 0; i < n; i++) {
-                boolean goesLeft = strict ? array[i] < pivot : array[i] <= pivot;
-                assertEquals(i < less, goesLeft, "element " + array[i] + " at " + i + " is on wrong side, less=" + less);
+        for (int blocks = 1; blocks <= 2; blocks++) {
+            for (int delta = -1; delta <= 1; delta++) {
+                checkPartition(blocks * Partition.BLOCK_SIZE + delta);
             }
-
-            Arrays.sort(before);
-            Arrays.sort(array);
-            assertArrayEquals(before, array, "partition lost or duplicated elements");
         }
     }
 
@@ -117,6 +119,30 @@ public class QuickSortTest {
         }
     }
 
+    private void checkPartition(int n) {
+        int[] array = randomArray(n, 1 + random.nextInt(n));
+        int left = random.nextInt(n / 20 + 1);
+        int right = n - 1 - random.nextInt(n / 20 + 1);
+        int[] before = array.clone();
+        int pivot = array[random.nextInt(left, right + 1)];
+
+        Partition.Counts counts = Partition.sequential(array, new int[n], left, right, pivot);
+
+        for (int i = left; i <= right; i++) {
+            String at = "element " + array[i] + " at " + i + " with pivot " + pivot + ", " + counts;
+            assertEquals(i - left < counts.less(), array[i] < pivot, at);
+            assertEquals(i - left >= counts.less() && i - left < counts.less() + counts.equal(), array[i] == pivot, at);
+        }
+
+        int[] expected = Arrays.copyOfRange(before, left, right + 1);
+        int[] actual = Arrays.copyOfRange(array, left, right + 1);
+        Arrays.sort(expected);
+        Arrays.sort(actual);
+        assertArrayEquals(expected, actual, "partition lost or duplicated elements");
+        assertArrayEquals(Arrays.copyOfRange(before, 0, left), Arrays.copyOfRange(array, 0, left), "changed before the range");
+        assertArrayEquals(Arrays.copyOfRange(before, right + 1, n), Arrays.copyOfRange(array, right + 1, n), "changed after the range");
+    }
+
     private int[] randomArray(int size, int bound) {
         return generate(size, i -> bound > 0 ? random.nextInt(bound) : random.nextInt());
     }
@@ -126,6 +152,23 @@ public class QuickSortTest {
 
         for (int i = 0; i < size; i++) {
             array[i] = generator.apply(i);
+        }
+
+        return array;
+    }
+
+    /**
+      Генерация корнер кейса для провокации решения на квадратичное время
+     **/
+    private static int[] pairsAmongCopies(int n, boolean pairsSmaller) {
+        int[] array = new int[n];
+        Arrays.fill(array, pairsSmaller ? n : 0);
+        int levels = (n - SequentialQuickSort.BUBBLE_SORT_THRESHOLD) / 2;
+
+        for (int len = n, level = 0; len >= SequentialQuickSort.BUBBLE_SORT_THRESHOLD; len -= 2, level++) {
+            int value = pairsSmaller ? levels - level : level;
+            array[len / 4] = value;
+            array[len / 2] = value;
         }
 
         return array;
