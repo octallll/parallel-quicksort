@@ -1,6 +1,6 @@
 package quicksort;
 
-import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class SequentialQuickSort {
     static final int BUBBLE_SORT_THRESHOLD = 24;
@@ -26,7 +26,7 @@ public class SequentialQuickSort {
     }
 
     static int pivot(int[] array, int left, int right) {
-        Random random = new Random(System.nanoTime());
+        ThreadLocalRandom random = ThreadLocalRandom.current();
 
         int length = right - left + 1;
 
